@@ -1,0 +1,30 @@
+# Voice configuration for single-narrator manga dubbing
+# Used by VoxCPM2Adapter and OmniVoiceAdapter as fallback
+
+voice_id: single_narrator_default
+label: "Single Narrator — Manga Style"
+
+# Voice characteristics (adjust per manga genre)
+voice_profile:
+  gender: neutral
+  age: young_adult          # young_adult / adult / mature / teen
+  accent: standard          # standard / regional_variant (if supported)
+  pitch_shift: 0.0          # Semitones shift (-1 to +1 recommended)
+  speed: 1.0                # Speech rate (0.8 = slower, 1.2 = faster)
+  volume_boost_db: 0.0      # Additional loudness boost
+
+# Emotional style (for instruction-based TTS or adapter layer)
+emotion_style: dramatic_narrator   # dramatic_narrator / calm_narrator / energetic_narrator
+emotion_tags:
+  - ["excited", 1.2, 0.3]     # [tag, pitch_mult, speed_mult]
+  - ["calm", 1.0, 0.9]
+  - ["angry", 1.1, 1.1]
+  - ["sad", 0.9, 0.85]
+  - ["surprised", 1.15, 1.0]
+
+# Context settings for adaptation layer
+adaptation_hints:
+  language_pair: "zh-en-hi"    # Source → Translation target → Adaptation style
+  preserve_names: strict
+  preserve_emotion: high
+  use_hinglish_mix: true

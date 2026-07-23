@@ -1,0 +1,137 @@
+# Manga AI Dubbing System — Pipeline Configuration
+# Configure ASR, Translation, Adaptation, TTS, Audio, Resume, Memory
+# All values are overridable at runtime via environment variables or CLI flags.
+
+pipeline:
+  # Input / Output
+  input_video: "input/video.mp4"
+  output_video: "output/video_dubbed.mp4"
+  output_audio: "output/audio_only.wav"          # Saved internally
+  output_subtitles: "output/subtitles.srt"         # Optional subtitle output
+
+  # Pipeline behavior
+  max_video_duration_hours: 1
+  single_narrator: true
+  preserve_timestamps: true
+  resume_from_checkpoint: true
+
+  # Chunk settings (automatic chunking for long videos)
+  chunk_duration_sec: 30
+  chunk_max_segments: 20
+  chunk_crossfade_ms: 50
+
+asr:
+  engine: "whisper"
+  adapter_class: "manga_dub.adapters.whisper_adapter.WhisperAdapter"
+  model: "large-v3"              # Options: tiny, base, small, medium, large-v3
+  language: "zh"                 # Source language (Chinese for manga)
+  timestamp_resolution: 0.1     # Minimum segment length in seconds
+  # GPU / memory settings for ASR
+  device: "auto"                 # auto / cuda / cpu
+  compute_type: "float16"        # float16 / float32 / int8
+
+translation:
+  engine: "llm"
+  adapter_class: "manga_dub.adapters.llm_adapter.LLMAdapter"
+  # Configurable OpenAI-compatible endpoint (Gemini, Qwen, OpenAI, etc.)
+  endpoint_env: "GEMINI_API_KEY"
+  api_base_url: "https://generativelanguage.googleapis.com/v1beta"
+  api_model: "gemini-pro"
+  # Fallback options (for quick switching without changing adapter class)
+  fallback_model: "qwen-7b-chat"
+
+  # Translation parameters
+  source_lang: "zh"
+  target_lang: "en"             # Translation target before Hinglish adaptation
+  preserve_names: true
+  preserve_emotion: true
+  preserve_context: true
+
+  # API settings
+  timeout_seconds: 120
+  max_retries: 3
+  temperature: 0.3               # Low temperature = more consistent translation
+
+adaptation:
+  adapter_class: "manga_dub.adapters.hinglish_adapter.HinglishAdapter"
+  # Separate LLM call for adaptation (user-selected for better control)
+  style_config_path: "config/prompts/hinglish_narrator.yaml"
+  style: "natural_hinglish_narrator"
+
+  # Adaptation rules
+  emotion_intensity: "high"
+  name_preservation: "strict"
+  context_window_segments: 5     # How many previous segments for context
+
+  # Prompt settings
+  use_custom_prompt: true
+  system_prompt_file: "config/prompts/hinglish_narrator.yaml"
+
+  # LLM adapter for adaptation (can be same or different from translation)
+  adapter_config:
+    endpoint_env: "GEMINI_API_KEY"
+    api_base_url: "https://generativelanguage.googleapis.com/v1beta"
+    api_model: "gemini-pro"
+    temperature: 0.5
+    timeout_seconds: 120
+
+tts:
+  # Primary engine: VoxCPM2 (full adapter implemented as requested)
+  engine: "voxcpm2"
+  adapter_class: "manga_dub.adapters.voxcpm2_adapter.VoxCPM2Adapter"
+
+  # Voice configuration
+  voice_config_path: "config/voice.yaml"
+  default_voice: "single_narrator_default"
+
+  # TTS parameters
+  sample_rate: 24000
+  batch_size: 4                 # Adjust based on GPU memory
+  chunk_duration_sec: 30        # Per-chunk audio generation
+
+  # Voice characteristics (single narrator for manga)
+  gender: "neutral"              # neutral / male / female / non_binary
+  age: "young_adult"
+  pace: "moderate"
+  pitch_shift: 0.0
+  emotion_style: "dramatic_narrator"
+
+  # Fallback if VoxCPM2 unavailable (temporary, for robustness)
+  fallback_engine: "omnivoice"
+  fallback_adapter_class: "manga_dub.adapters.omnivoice_adapter.OmniVoiceAdapter"
+
+audio:
+  # Export settings
+  output_format_video: "mp4"
+  output_format_audio: "wav"
+  output_format_subtitle: "srt"
+
+  # Audio processing
+  normalize: true
+  target_loudness_db: -14.0
+  crossfade_ms: 50
+  subtitle_alignment: true
+
+  # Quality settings
+  audio_bitrate_video: "128k"
+  audio_codec: "aac"
+  subtitle_format: "srt"
+
+resume:
+  manifest_path: "work/resume.json"
+  checkpoint_interval_chunks: 5   # Write resume after every 5 chunks
+  keep_intermediate_audio: false   # Clean up per-chunk audio after merge
+  keep_intermediate_subtitles: false
+
+memory:
+  max_video_duration_hours: 1
+  max_gpu_memory_gb: 8         # Auto-scale batch size if exceeded
+  unload_model_between_stages: true
+  batch_size_auto_scale: true
+  clear_cuda_cache_after_stage: true
+
+# Logging
+logging:
+  level: "INFO"
+  log_file: "logs/pipeline.log"
+  structured_json: true
